@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <title>日本語トレーナー</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Noto Sans JP', sans-serif;
+      background: linear-gradient(180deg, #f7efe5, #f2e6d8);
+      color: #3a2f2f;
+    }
+    .app { max-width: 480px; margin: auto; padding: 20px; }
+    h1 { text-align: center; color: #8b1e3f; letter-spacing: 2px; }
+    h3 { margin: 0 0 10px; }
+
+    .card {
+      background: #fff;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    input, button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid #ddd;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+
+    button { background: #8b1e3f; color: white; border: none; cursor: pointer; }
+    button:hover { background: #a5284f; }
+
+    details summary {
+      cursor: pointer;
+      font-weight: 500;
+      padding: 6px 0;
+      color: #8b1e3f;
+    }
+
+    .item {
+      padding: 8px 0;
+      border-bottom: 1px dashed #ddd;
+    }
+
+    .item-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-title {
+      font-weight: 600;
+      text-align: left;
+      flex-shrink: 1;
+    }
+
+    .highlight-word {
+      background-color: #cce5ff; /* niebieski dla słów */
+      border-radius: 4px;
+      padding: 0 2px;
+    }
+
+    .highlight-grammar {
+      background-color: #d4edda; /* zielony dla gramatyki */
+      border-radius: 4px;
+      padding: 0 2px;
+    }
+
+    .delete {
+      background: none;
+      border: none;
+      color: #8b1e3f;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 0;
+      margin: 0;
+      line-height: 1;
+      flex-shrink: 0;
+      width: auto;
+    }
+
+    .delete:hover {
+      background: none;
+    }
+
+    .example {
+      font-size: 14px;
+      margin-left: 10px;
+    }
+
+    .challenge { font-size: 18px; text-align: center; color: #2f4f4f; }
+    footer { text-align: center; font-size: 12px; opacity: 0.6; margin-top: 20px; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <h1>日本語トレーナー</h1>
+
+  <div class="card">
+    <h3>➕ Dodaj słowo</h3>
+    <div class="form-grid">
+      <input id="wordInput" placeholder="np. 食べる" />
+      <input id="wordEx1" placeholder="Przykład 1" />
+      <input id="wordEx2" placeholder="Przykład 2" />
+      <input id="wordEx3" placeholder="Przykład 3" />
+      <button onclick="addItem('word')">Dodaj słowo</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>➕ Dodaj konstrukcję gramatyczną</h3>
+    <div class="form-grid">
+      <input id="grammarInput" placeholder="np. ～てしまう" />
+      <input id="grammarEx1" placeholder="Przykład 1" />
+      <input id="grammarEx2" placeholder="Przykład 2" />
+      <input id="grammarEx3" placeholder="Przykład 3" />
+      <button onclick="addItem('grammar')">Dodaj konstrukcję</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📚 Twoja baza</h3>
+
+    <details open>
+      <summary>📖 Słowa</summary>
+      <div id="wordList"></div>
+    </details>
+
+    <details>
+      <summary>🧠 Gramatyka</summary>
+      <div id="grammarList"></div>
+    </details>
+  </div>
+
+  <div class="card">
+    <h3>🎯 Dzisiejsze wyzwanie</h3>
+    <div class="challenge" id="challenge">Kliknij, aby wylosować</div>
+    <button onclick="drawChallenge()">Losuj</button>
+  </div>
+
+  <footer>日本語学習 • codzienna praktyka</footer>
+</div>
+
+<script>
+let items = JSON.parse(localStorage.getItem('jp-items')) || [];
+const wordList = document.getElementById('wordList');
+const grammarList = document.getElementById('grammarList');
+const challengeDiv = document.getElementById('challenge');
+
+function save() {
+  localStorage.setItem('jp-items', JSON.stringify(items));
+  render();
+}
+
+function addItem(type) {
+  const base = type === 'word' ? 'word' : 'grammar';
+  let text = document.getElementById(base + 'Input').value.trim();
+  if (!text) return;
+
+  const examples = [];
+  for (let i = 1; i <= 3; i++) {
+    const ex = document.getElementById(base + 'Ex' + i).value.trim();
+    if (ex) examples.push(ex);
+    document.getElementById(base + 'Ex' + i).value = '';
+  }
+  document.getElementById(base + 'Input').value = '';
+
+  const highlightTextClean = text.startsWith('～') ? text.slice(1) : text;
+
+  items.push({ id: Date.now(), type, text, examples, highlightText: highlightTextClean });
+  save();
+}
+
+function removeItem(id) {
+  items = items.filter(i => i.id !== id);
+  save();
+}
+
+function highlightText(text, keyword, type) {
+  if (!keyword) return text;
+  const escaped = keyword.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+  const re = new RegExp(escaped, 'g');
+  const className = type === 'word' ? 'highlight-word' : 'highlight-grammar';
+  return text.replace(re, match => `<span class='${className}'>${match}</span>`);
+}
+
+function render() {
+  wordList.innerHTML = '';
+  grammarList.innerHTML = '';
+
+  items.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'item';
+
+    const header = document.createElement('div');
+    header.className = 'item-header';
+
+    const title = document.createElement('div');
+    title.className = 'item-title';
+    title.innerHTML = highlightText(item.text, item.highlightText, item.type);
+
+    const del = document.createElement('button');
+    del.className = 'delete';
+    del.textContent = '×';
+    del.onclick = (e) => removeItem(item.id);
+
+    header.appendChild(title);
+    header.appendChild(del);
+    div.appendChild(header);
+
+    item.examples.forEach(ex => {
+      const p = document.createElement('div');
+      p.className = 'example';
+      p.innerHTML = highlightText('例）' + ex, item.highlightText, item.type);
+      div.appendChild(p);
+    });
+
+    (item.type === 'word' ? wordList : grammarList).appendChild(div);
+  });
+}
+
+function drawChallenge() {
+  const pool = items.filter(i => i.type === 'word' || i.type === 'grammar');
+  if (pool.length === 0) {
+    challengeDiv.textContent = 'Dodaj najpierw słowa lub konstrukcje 🙂';
+    render();
+    return;
+  }
+  const random = pool[Math.floor(Math.random() * pool.length)];
+  challengeDiv.textContent = `Stwórz zdanie z: ${random.text}`;
+}
+
+render();
+</script>
+</body>
+</html>
